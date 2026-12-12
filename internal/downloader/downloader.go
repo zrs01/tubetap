@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -110,7 +111,7 @@ func (d *Downloader) buildArgs(url, dir string) []string {
 // the last backwards; the first one that exists on disk wins.
 func parseFilepath(stdout, dir string) (string, error) {
 	var lines []string
-	for _, line := range strings.Split(stdout, "\n") {
+	for line := range strings.SplitSeq(stdout, "\n") {
 		if s := strings.TrimSpace(line); s != "" {
 			lines = append(lines, s)
 		}
@@ -118,8 +119,8 @@ func parseFilepath(stdout, dir string) (string, error) {
 	if len(lines) == 0 {
 		return "", fmt.Errorf("yt-dlp printed no output path")
 	}
-	for i := len(lines) - 1; i >= 0; i-- {
-		p := lines[i]
+	for _, p := range slices.Backward(lines) {
+
 		if !filepath.IsAbs(p) {
 			p = filepath.Join(dir, p)
 		}
