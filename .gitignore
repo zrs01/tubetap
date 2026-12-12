@@ -1,0 +1,20 @@
+# General
+*.log
+*.bak
+*.DS_Store
+*.swp
+*.out
+*.class
+*.tmp
+*~.nib
+**/tmp/
+.cache/
+**/out/
+*.tar
+bin/**/*
+build/
+dist/
+**/Thumbs.db
+
+# Project
+docs/
