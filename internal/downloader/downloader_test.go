@@ -68,3 +68,20 @@ func TestParseFilepathMissing(t *testing.T) {
 		t.Error("expected error for nonexistent path")
 	}
 }
+
+func TestParseFilepathPrefersExistingLine(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "song [id].webm")
+	if err := os.WriteFile(real, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Progress noise after the real path must not win over it.
+	stdout := real + "\n[download] 100% of 1.00MiB\ngarbage-line\n"
+	got, err := parseFilepath(stdout, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != real {
+		t.Errorf("got %q, want %q", got, real)
+	}
+}

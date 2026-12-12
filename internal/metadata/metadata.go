@@ -40,6 +40,9 @@ func (r *Reader) Fetch(ctx context.Context, url string) (Tags, error) {
 		bin = "yt-dlp"
 	}
 	cmd := exec.CommandContext(ctx, bin, "-J", "--no-playlist", url)
+	// Force UTF-8 on yt-dlp's stdio (see downloader.Download): the Windows
+	// locale code page would otherwise mangle non-ASCII metadata.
+	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

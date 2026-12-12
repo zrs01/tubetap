@@ -42,6 +42,10 @@ func (d *Downloader) Download(ctx context.Context, url, dir string) (string, err
 	}
 
 	cmd := exec.CommandContext(ctx, d.bin(), d.buildArgs(url, dir)...)
+	// Force UTF-8 on yt-dlp's stdio. On Windows, Python defaults to the
+	// locale code page for pipes and silently drops characters it cannot
+	// encode — which mangles non-ASCII paths in --print output.
+	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	if d.Quiet {
@@ -84,25 +88,28 @@ func (d *Downloader) buildArgs(url, dir string) []string {
 }
 
 // parseFilepath extracts the downloaded file path from yt-dlp stdout,
-// which may also contain progress noise. The reported path is validated
-// to exist on disk.
+// which may also contain progress noise. Candidate lines are checked from
+// the last backwards; the first one that exists on disk wins.
 func parseFilepath(stdout, dir string) (string, error) {
-	var last string
+	var lines []string
 	for _, line := range strings.Split(stdout, "\n") {
 		if s := strings.TrimSpace(line); s != "" {
-			last = s
+			lines = append(lines, s)
 		}
 	}
-	if last == "" {
+	if len(lines) == 0 {
 		return "", fmt.Errorf("yt-dlp printed no output path")
 	}
-	if !filepath.IsAbs(last) {
-		last = filepath.Join(dir, last)
+	for i := len(lines) - 1; i >= 0; i-- {
+		p := lines[i]
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(dir, p)
+		}
+		if _, err := os.Stat(p); err == nil {
+			return p, nil
+		}
 	}
-	if _, err := os.Stat(last); err != nil {
-		return "", fmt.Errorf("yt-dlp reported %q but it does not exist: %w", last, err)
-	}
-	return last, nil
+	return "", fmt.Errorf("yt-dlp reported %q but it does not exist", lines[len(lines)-1])
 }
 
 func (d *Downloader) bin() string {
