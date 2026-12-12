@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"io"
 	"strings"
 	"testing"
@@ -8,10 +9,31 @@ import (
 	"github.com/blaze/tubetap/internal/config"
 )
 
-func TestParseSingleURL(t *testing.T) {
-	opts, err := Parse([]string{"-out", "music", "-format", ".MP3", "https://youtu.be/x"}, io.Discard)
+// runCmd executes the command with the given argv (program name included)
+// and returns the options captured by a stub runner.
+func runCmd(t *testing.T, argv ...string) (config.Options, bool, error) {
+	t.Helper()
+	var (
+		captured config.Options
+		ran      bool
+	)
+	cmd := NewCommand("testversion", func(_ context.Context, opts config.Options) error {
+		captured, ran = opts, true
+		return nil
+	})
+	cmd.Writer = io.Discard
+	cmd.ErrWriter = io.Discard
+	err := cmd.Run(context.Background(), argv)
+	return captured, ran, err
+}
+
+func TestSingleURL(t *testing.T) {
+	opts, ran, err := runCmd(t, "tubetap", "-out", "music", "-format", ".MP3", "https://youtu.be/x")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !ran {
+		t.Fatal("runner not invoked")
 	}
 	if opts.URL != "https://youtu.be/x" {
 		t.Errorf("URL = %q", opts.URL)
@@ -24,8 +46,8 @@ func TestParseSingleURL(t *testing.T) {
 	}
 }
 
-func TestParseDefaults(t *testing.T) {
-	opts, err := Parse([]string{"https://youtu.be/x"}, io.Discard)
+func TestDefaults(t *testing.T) {
+	opts, _, err := runCmd(t, "tubetap", "https://youtu.be/x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,10 +57,25 @@ func TestParseDefaults(t *testing.T) {
 	if opts.OutDir != "." {
 		t.Errorf("OutDir = %q, want .", opts.OutDir)
 	}
+	if opts.BulkMode() {
+		t.Error("unexpected bulk mode")
+	}
 }
 
-func TestParseList(t *testing.T) {
-	opts, err := Parse([]string{"-list", "urls.txt", "-quiet"}, io.Discard)
+func TestLongFlags(t *testing.T) {
+	opts, _, err := runCmd(t, "tubetap", "--out", "/tmp/m", "--format", "opus",
+		"--keep-video", "--cookies", "cookies.txt", "--quiet", "https://youtu.be/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.OutDir != "/tmp/m" || opts.Format != "opus" || !opts.KeepVideo ||
+		opts.Cookies != "cookies.txt" || !opts.Quiet {
+		t.Errorf("unexpected opts: %+v", opts)
+	}
+}
+
+func TestListMode(t *testing.T) {
+	opts, _, err := runCmd(t, "tubetap", "--list", "urls.txt", "--quiet")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,26 +84,35 @@ func TestParseList(t *testing.T) {
 	}
 }
 
-func TestParseErrors(t *testing.T) {
+func TestValidationErrors(t *testing.T) {
 	cases := [][]string{
-		{},                        // no URL, no list
-		{"-list", "f.txt", "url"}, // mutually exclusive
-		{"a", "b"},                // too many URLs
+		{"tubetap"},                           // no URL, no list
+		{"tubetap", "--list", "f.txt", "url"}, // mutually exclusive
+		{"tubetap", "a", "b"},                 // too many URLs
 	}
-	for _, args := range cases {
-		if _, err := Parse(args, io.Discard); err == nil {
-			t.Errorf("expected error for %v", args)
+	for _, argv := range cases {
+		_, ran, err := runCmd(t, argv...)
+		if err == nil {
+			t.Errorf("expected error for %v", argv)
+		}
+		if ran {
+			t.Errorf("runner should not run for %v", argv)
 		}
 	}
 }
 
-func TestParseUsage(t *testing.T) {
+func TestVersionFlag(t *testing.T) {
 	var sb strings.Builder
-	_, err := Parse(nil, &sb)
-	if err == nil {
-		t.Fatal("expected usage error")
+	cmd := NewCommand("testversion", func(context.Context, config.Options) error {
+		t.Error("runner should not run for --version")
+		return nil
+	})
+	cmd.Writer = &sb
+	cmd.ErrWriter = io.Discard
+	if err := cmd.Run(context.Background(), []string{"tubetap", "--version"}); err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(sb.String(), "Usage:") {
-		t.Errorf("usage not printed:\n%s", sb.String())
+	if !strings.Contains(sb.String(), "testversion") {
+		t.Errorf("version output = %q", sb.String())
 	}
 }

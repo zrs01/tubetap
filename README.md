@@ -11,32 +11,35 @@ highest-quality audio with ffmpeg, and tag the result — one URL at a time or i
 ## Usage
 
 ```sh
-# single video → ./Best Audio [id].m4a
-tubetap https://www.youtube.com/watch?v=dQw4w9WgXcQ
+# single video → ./Me at the zoo [id].m4a
+tubetap https://www.youtube.com/watch?v=jNQXAC9IVRw
 
 # custom output dir + format
-tubetap -out ~/Music -format mp3 https://youtu.be/dQw4w9WgXcQ
+tubetap --out ~/Music --format mp3 https://youtu.be/jNQXAC9IVRw
 
 # bulk: one URL per line (# comments and blanks allowed)
-tubetap -list playlist.txt -out ~/Music
+tubetap --list playlist.txt --out ~/Music
 
 # keep the intermediate video file
-tubetap -keep-video https://youtu.be/dQw4w9WgXcQ
+tubetap --keep-video https://youtu.be/jNQXAC9IVRw
 
 # YouTube sign-in required? pass a Netscape cookies file
-tubetap -cookies cookies.txt https://youtu.be/dQw4w9WgXcQ
+tubetap --cookies cookies.txt https://youtu.be/jNQXAC9IVRw
 ```
+
+Single-dash forms (`-out`, `-format`, …) are also accepted. `--help`/`-h` and
+`--version`/`-v` are built in.
 
 Flags:
 
 | flag | default | description |
 | --- | --- | --- |
-| `-out` | `.` | output directory for audio |
-| `-format` | `m4a` | audio container: `m4a`, `mp3`, `opus`, `flac`, `wav`, … |
-| `-list` | — | bulk mode: text file with one URL per line |
-| `-keep-video` | `false` | keep the downloaded video after extraction |
-| `-cookies` | — | Netscape cookies file passed to yt-dlp |
-| `-quiet` | `false` | suppress progress output |
+| `--out` | `.` | output directory for audio |
+| `--format` | `m4a` | audio container: `m4a`, `mp3`, `opus`, `flac`, `wav`, … |
+| `--list` | — | bulk mode: text file with one URL per line |
+| `--keep-video` | `false` | keep the downloaded video after extraction |
+| `--cookies` | — | Netscape cookies file passed to yt-dlp |
+| `--quiet` | `false` | suppress progress output |
 
 ## How it works
 
@@ -49,8 +52,8 @@ Flags:
 ## Layout
 
 ```
-cmd/tubetap/              entrypoint + flags
-internal/cli/             argument parsing
+cmd/tubetap/              entrypoint + signal handling
+internal/cli/             urfave/cli v3 command definition
 internal/config/          options struct
 internal/batch/           URL list files
 internal/downloader/      yt-dlp wrapper
