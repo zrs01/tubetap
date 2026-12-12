@@ -15,6 +15,8 @@ type Options struct {
 	Format string
 	// KeepVideo retains the intermediate video file after extraction.
 	KeepVideo bool
+	// Cookies is an optional Netscape cookies file passed to yt-dlp.
+	Cookies string
 	// Quiet suppresses per-file progress output.
 	Quiet bool
 }

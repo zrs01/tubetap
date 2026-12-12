@@ -21,6 +21,7 @@ func Parse(args []string, out io.Writer) (config.Options, error) {
 	fs.StringVar(&opts.Format, "format", config.DefaultFormat, "audio output format (m4a, mp3, opus, flac, ...)")
 	fs.StringVar(&opts.ListFile, "list", "", "bulk mode: text file with one YouTube URL per line")
 	fs.BoolVar(&opts.KeepVideo, "keep-video", false, "keep the downloaded video file after audio extraction")
+	fs.StringVar(&opts.Cookies, "cookies", "", "Netscape cookies file passed to yt-dlp (when YouTube demands sign-in)")
 	fs.BoolVar(&opts.Quiet, "quiet", false, "suppress per-file progress output")
 
 	fs.Usage = func() {
