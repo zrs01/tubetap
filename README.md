@@ -52,7 +52,9 @@ Flags:
 2. **Download** — `yt-dlp -f bestvideo+bestaudio/best` merges the best streams.
 3. **Extract** — ffmpeg picks the audio track; stream-copies when the codec fits
    the target container, otherwise re-encodes (AAC 192k, LAME VBR, Opus 160k, …).
-4. **Tag** — ffmpeg remuxes (`-c copy`) with the song title/artist/album/date metadata.
+4. **Tag** — ffmpeg remuxes (`-c copy`) with the song title/artist/album/date
+   metadata, plus a `comment` tag holding the original YouTube URL
+   (provenance, written even when other metadata is unavailable).
 5. **Rename** — the audio file becomes `<artist> - <song name>.<ext>`, e.g.
    `CCG - 我這樣愛你.m4a`; name collisions get ` (2)`, ` (3)`, … suffixes. When
    metadata is unavailable the file keeps its video-based name.

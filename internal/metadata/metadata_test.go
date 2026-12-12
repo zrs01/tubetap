@@ -32,6 +32,17 @@ func TestTagArgsSkipsEmpty(t *testing.T) {
 	if strings.Contains(joined, "artist=") || strings.Contains(joined, "album=") {
 		t.Errorf("empty tags should be skipped: %v", got)
 	}
+	if strings.Contains(joined, "comment=") {
+		t.Errorf("empty comment should be skipped: %v", got)
+	}
+}
+
+func TestTagArgsComment(t *testing.T) {
+	got := tagArgs(Tags{Title: "Song", Comment: "https://youtu.be/jNQXAC9IVRw"})
+	joined := strings.Join(got, " ")
+	if !strings.Contains(joined, "comment=https://youtu.be/jNQXAC9IVRw") {
+		t.Errorf("missing comment tag: %v", got)
+	}
 }
 
 func TestReadInfoJSON(t *testing.T) {
@@ -120,19 +131,21 @@ func TestApplyRoundTrip(t *testing.T) {
 		t.Fatalf("generate audio: %v\n%s", err, out)
 	}
 
-	tags := Tags{Title: "Test Tone", Artist: "Tubetap", Album: "Skeleton", Date: "2024-01-15"}
+	tags := Tags{Title: "Test Tone", Artist: "Tubetap", Album: "Skeleton", Date: "2024-01-15",
+		Comment: "https://www.youtube.com/watch?v=jNQXAC9IVRw"}
 	if err := (&Tagger{Quiet: true}).Apply(context.Background(), audio, tags); err != nil {
 		t.Fatal(err)
 	}
 
 	out, err := exec.Command("ffprobe", "-v", "error",
-		"-show_entries", "format_tags=title,artist,album,date",
+		"-show_entries", "format_tags=title,artist,album,date,comment",
 		"-of", "default=nw=1", audio).CombinedOutput()
 	if err != nil {
 		t.Fatalf("ffprobe: %v\n%s", err, out)
 	}
 	got := string(out)
-	for _, want := range []string{"title=Test Tone", "artist=Tubetap", "album=Skeleton", "date=2024-01-15"} {
+	for _, want := range []string{"title=Test Tone", "artist=Tubetap", "album=Skeleton", "date=2024-01-15",
+		"comment=https://www.youtube.com/watch?v=jNQXAC9IVRw"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("ffprobe output missing %q:\n%s", want, got)
 		}

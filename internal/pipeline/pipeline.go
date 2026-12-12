@@ -79,6 +79,9 @@ func (a *App) Process(ctx context.Context, opts config.Options, url string) erro
 	if err != nil && !opts.Quiet {
 		fmt.Fprintf(os.Stderr, "  warning: metadata unavailable: %v\n", err)
 	}
+	// Record provenance: the source URL always ends up in the comment tag,
+	// even when metadata was unavailable.
+	tags.Comment = url
 
 	// 3. Extract audio.
 	audioPath, err := a.Extractor.Extract(ctx, videoPath, opts.OutDir, opts.Format)

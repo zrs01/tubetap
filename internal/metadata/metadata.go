@@ -22,6 +22,9 @@ type Tags struct {
 	Artist string
 	Album  string
 	Date   string // YYYY-MM-DD or YYYY
+	// Comment carries the source URL (provenance). It is set by the
+	// pipeline and does not count toward IsEmpty.
+	Comment string
 }
 
 // empty reports whether there is nothing to tag.
@@ -158,9 +161,10 @@ type Tagger struct {
 	Quiet bool
 }
 
-// Apply tags audioPath in place (via a temp file + rename).
+// Apply tags audioPath in place (via a temp file + rename). Runs whenever
+// there is something to write, including a comment-only tag.
 func (t *Tagger) Apply(ctx context.Context, audioPath string, tags Tags) error {
-	if tags.empty() {
+	if tags.empty() && tags.Comment == "" {
 		return nil
 	}
 
@@ -200,6 +204,7 @@ func tagArgs(t Tags) []string {
 	add("artist", t.Artist)
 	add("album", t.Album)
 	add("date", t.Date)
+	add("comment", t.Comment)
 	return args
 }
 
