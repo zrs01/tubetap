@@ -28,6 +28,9 @@ type Downloader struct {
 	// Cookies is an optional Netscape-format cookies file, passed to
 	// yt-dlp with --cookies (needed when YouTube demands sign-in).
 	Cookies string
+	// RemoteComponents is passed to yt-dlp --remote-components (e.g.
+	// "ejs:github") to enable JS challenge solvers; requires deno/node.
+	RemoteComponents string
 	// Format overrides the yt-dlp format selection expression.
 	Format string
 	// Quiet suppresses yt-dlp progress output on stderr.
@@ -83,6 +86,9 @@ func (d *Downloader) buildArgs(url, dir string) []string {
 	}
 	if d.Cookies != "" {
 		args = append(args, "--cookies", d.Cookies)
+	}
+	if d.RemoteComponents != "" {
+		args = append(args, "--remote-components", d.RemoteComponents)
 	}
 	return append(args, url)
 }

@@ -26,7 +26,7 @@ type App struct {
 // New builds an App from CLI options.
 func New(opts config.Options) *App {
 	return &App{
-		Downloader: &downloader.Downloader{Quiet: opts.Quiet, Cookies: opts.Cookies},
+		Downloader: &downloader.Downloader{Quiet: opts.Quiet, Cookies: opts.Cookies, RemoteComponents: opts.RemoteComponents},
 		Extractor:  &audio.Extractor{Quiet: opts.Quiet},
 		MetaReader: &metadata.Reader{},
 		Tagger:     &metadata.Tagger{Quiet: opts.Quiet},

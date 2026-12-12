@@ -39,6 +39,7 @@ Flags:
 | `--list` | — | bulk mode: text file with one URL per line |
 | `--keep-video` | `false` | keep the downloaded video after extraction |
 | `--cookies` | — | Netscape cookies file passed to yt-dlp |
+| `--remote-components` | — | JS challenge solver: `ejs:github` or `ejs:npm` (needs deno/node); recovers formats YouTube hides behind signature/n challenges |
 | `--quiet` | `false` | suppress progress output |
 
 ## How it works

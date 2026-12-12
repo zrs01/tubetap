@@ -31,6 +31,7 @@ func NewCommand(version string, run Runner) *cli.Command {
 			&cli.StringFlag{Name: "list", Usage: "bulk mode: text file with one YouTube URL per line"},
 			&cli.BoolFlag{Name: "keep-video", Usage: "keep the downloaded video file after audio extraction"},
 			&cli.StringFlag{Name: "cookies", Usage: "Netscape cookies file passed to yt-dlp (when YouTube demands sign-in)"},
+			&cli.StringFlag{Name: "remote-components", Usage: "yt-dlp remote components solver (ejs:github or ejs:npm; needs deno/node) to recover all formats"},
 			&cli.BoolFlag{Name: "quiet", Usage: "suppress per-file progress output"},
 		},
 		// Suppress urfave's default "Incorrect Usage" dump (which would be
@@ -59,6 +60,7 @@ func resolve(cmd *cli.Command) (config.Options, error) {
 	opts.ListFile = cmd.String("list")
 	opts.KeepVideo = cmd.Bool("keep-video")
 	opts.Cookies = cmd.String("cookies")
+	opts.RemoteComponents = cmd.String("remote-components")
 	opts.Quiet = cmd.Bool("quiet")
 
 	args := cmd.Args().Slice()

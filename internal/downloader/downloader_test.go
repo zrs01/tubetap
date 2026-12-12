@@ -43,6 +43,19 @@ func TestBuildArgsCookiesAndFormat(t *testing.T) {
 	}
 }
 
+func TestBuildArgsRemoteComponents(t *testing.T) {
+	d := &Downloader{RemoteComponents: "ejs:github"}
+	joined := strings.Join(d.buildArgs("u", "."), " ")
+	if !strings.Contains(joined, "--remote-components ejs:github") {
+		t.Errorf("missing --remote-components:\n%s", joined)
+	}
+
+	empty := &Downloader{}
+	if strings.Contains(strings.Join(empty.buildArgs("u", "."), " "), "--remote-components") {
+		t.Error("unexpected --remote-components when unset")
+	}
+}
+
 func TestParseFilepath(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "video [abc123].webm")

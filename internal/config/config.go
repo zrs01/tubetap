@@ -17,6 +17,10 @@ type Options struct {
 	KeepVideo bool
 	// Cookies is an optional Netscape cookies file passed to yt-dlp.
 	Cookies string
+	// RemoteComponents is passed to yt-dlp --remote-components, e.g.
+	// "ejs:github" or "ejs:npm", to enable JS challenge solvers (needs
+	// deno/node). Empty leaves yt-dlp defaults.
+	RemoteComponents string
 	// Quiet suppresses per-file progress output.
 	Quiet bool
 }
