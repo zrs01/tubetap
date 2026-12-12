@@ -1,5 +1,5 @@
 // Package pipeline orchestrates the per-URL flow:
-// fetch metadata → download (yt-dlp) → extract audio (ffmpeg) → tag → cleanup.
+// download (yt-dlp) → metadata → extract audio (ffmpeg) → tag → rename → cleanup.
 package pipeline
 
 import (
@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/blaze/tubetap/internal/audio"
 	"github.com/blaze/tubetap/internal/batch"
 	"github.com/blaze/tubetap/internal/config"
 	"github.com/blaze/tubetap/internal/downloader"
 	"github.com/blaze/tubetap/internal/metadata"
+	"github.com/blaze/tubetap/internal/naming"
 )
 
 // App holds the collaborators used by a run.
@@ -92,7 +94,18 @@ func (a *App) Process(ctx context.Context, opts config.Options, url string) erro
 		fmt.Fprintf(os.Stderr, "  warning: tagging failed: %v\n", err)
 	}
 
-	// 5. Cleanup: info JSON always; video unless --keep-video.
+	// 5. Rename to "<artist> - <song>.<ext>". Skipped when the song name
+	// cannot be determined (e.g. metadata unavailable), keeping the
+	// video-based name.
+	if name := naming.AudioName(tags.Artist, tags.Title, opts.Format); name != "" {
+		target := naming.Unique(filepath.Join(opts.OutDir, name))
+		if err := os.Rename(audioPath, target); err != nil {
+			return fmt.Errorf("rename to %q: %w", filepath.Base(target), err)
+		}
+		audioPath = target
+	}
+
+	// 6. Cleanup: info JSON always; video unless --keep-video.
 	if infoPath != "" {
 		if err := os.Remove(infoPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("remove info json %s: %w", infoPath, err)
@@ -102,6 +115,9 @@ func (a *App) Process(ctx context.Context, opts config.Options, url string) erro
 		if err := os.Remove(videoPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("remove video %s: %w", videoPath, err)
 		}
+	}
+	if !opts.Quiet {
+		fmt.Fprintf(os.Stderr, "  saved:      %s\n", filepath.Base(audioPath))
 	}
 	return nil
 }

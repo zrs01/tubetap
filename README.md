@@ -11,7 +11,7 @@ highest-quality audio with ffmpeg, and tag the result — one URL at a time or i
 ## Usage
 
 ```sh
-# single video → ./Me at the zoo [id].m4a
+# single video → ./jawed - Me at the zoo.m4a
 tubetap https://www.youtube.com/watch?v=jNQXAC9IVRw
 
 # custom output dir + format
@@ -53,6 +53,9 @@ Flags:
 3. **Extract** — ffmpeg picks the audio track; stream-copies when the codec fits
    the target container, otherwise re-encodes (AAC 192k, LAME VBR, Opus 160k, …).
 4. **Tag** — ffmpeg remuxes (`-c copy`) with the song title/artist/album/date metadata.
+5. **Rename** — the audio file becomes `<artist> - <song name>.<ext>`, e.g.
+   `CCG - 我這樣愛你.m4a`; name collisions get ` (2)`, ` (3)`, … suffixes. When
+   metadata is unavailable the file keeps its video-based name.
 
 ## Layout
 
@@ -64,6 +67,7 @@ internal/batch/           URL list files
 internal/downloader/      yt-dlp wrapper
 internal/audio/           ffmpeg extraction
 internal/metadata/        metadata fetch + tagging
+internal/naming/          <artist> - <song> filename building
 internal/pipeline/        per-URL orchestration
 ```
 
