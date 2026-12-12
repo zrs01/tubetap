@@ -11,12 +11,18 @@ import (
 
 	"github.com/blaze/tubetap/internal/cli"
 	"github.com/blaze/tubetap/internal/config"
+	"github.com/blaze/tubetap/internal/pipeline"
 )
 
 // version is set at build time via -ldflags (see Makefile).
 var version = "dev"
 
 func main() {
+	if len(os.Args) == 2 && (os.Args[1] == "-version" || os.Args[1] == "--version") {
+		fmt.Printf("tubetap %s\n", version)
+		return
+	}
+
 	opts, err := cli.Parse(os.Args[1:], os.Stdout)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "tubetap:", err)
@@ -32,14 +38,7 @@ func main() {
 	}
 }
 
-// run executes the download→extract→tag pipeline. Wired up in a later task;
-// for now it reports the resolved configuration.
+// run executes the download→extract→tag pipeline for every target URL.
 func run(ctx context.Context, opts config.Options) error {
-	target := opts.URL
-	if opts.BulkMode() {
-		target = "bulk:" + opts.ListFile
-	}
-	fmt.Printf("tubetap %s\n  target:  %s\n  out dir: %s\n  format:  .%s\n  keep video: %v\n",
-		version, target, opts.OutDir, opts.Format, opts.KeepVideo)
-	return nil
+	return pipeline.New(opts).Run(ctx, opts)
 }

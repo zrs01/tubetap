@@ -1,21 +1,68 @@
 # tubetap
 
-TODO: project description.
+Download YouTube videos with [yt-dlp](https://github.com/yt-dlp/yt-dlp), extract the
+highest-quality audio with ffmpeg, and tag the result — one URL at a time or in bulk.
 
-## Layout
+## Requirements
 
-```
-cmd/tubetap/        entrypoint
-```
+- `yt-dlp` and `ffmpeg`/`ffprobe` on `PATH`
+- Go 1.27+ to build
 
 ## Usage
 
 ```sh
-go run ./cmd/tubetap            # prints Hello, World!
-make test                       # run tests
-make build                      # build native binary to bin/
-make build-windows              # windows/amd64 + windows/arm64 .exe (static, -s -w)
-make build-all                  # all of the above + linux/amd64
+# single video → ./Best Audio [id].m4a
+tubetap https://www.youtube.com/watch?v=dQw4w9WgXcQ
+
+# custom output dir + format
+tubetap -out ~/Music -format mp3 https://youtu.be/dQw4w9WgXcQ
+
+# bulk: one URL per line (# comments and blanks allowed)
+tubetap -list playlist.txt -out ~/Music
+
+# keep the intermediate video file
+tubetap -keep-video https://youtu.be/dQw4w9WgXcQ
+
+# YouTube sign-in required? pass a Netscape cookies file
+tubetap -cookies cookies.txt https://youtu.be/dQw4w9WgXcQ
 ```
 
-Cross-platform: pure stdlib, no CGO — Windows artifacts are static PE binaries.
+Flags:
+
+| flag | default | description |
+| --- | --- | --- |
+| `-out` | `.` | output directory for audio |
+| `-format` | `m4a` | audio container: `m4a`, `mp3`, `opus`, `flac`, `wav`, … |
+| `-list` | — | bulk mode: text file with one URL per line |
+| `-keep-video` | `false` | keep the downloaded video after extraction |
+| `-cookies` | — | Netscape cookies file passed to yt-dlp |
+| `-quiet` | `false` | suppress progress output |
+
+## How it works
+
+1. **Metadata** — `yt-dlp -J` fetches title/artist/album/date (best-effort).
+2. **Download** — `yt-dlp -f bestvideo+bestaudio/best` merges the best streams.
+3. **Extract** — ffmpeg picks the audio track; stream-copies when the codec fits
+   the target container, otherwise re-encodes (AAC 192k, LAME VBR, Opus 160k, …).
+4. **Tag** — ffmpeg remuxes (`-c copy`) with title/artist/album/date metadata.
+
+## Layout
+
+```
+cmd/tubetap/              entrypoint + flags
+internal/cli/             argument parsing
+internal/config/          options struct
+internal/batch/           URL list files
+internal/downloader/      yt-dlp wrapper
+internal/audio/           ffmpeg extraction
+internal/metadata/        metadata fetch + tagging
+internal/pipeline/        per-URL orchestration
+```
+
+## Development
+
+```sh
+make test    # go test ./...
+make         # native binary → bin/
+make build   # cross-platform binaries → build/
+```
