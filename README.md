@@ -44,11 +44,15 @@ Flags:
 
 ## How it works
 
-1. **Metadata** — `yt-dlp -J` fetches title/artist/album/date (best-effort).
+1. **Metadata** — yt-dlp's download-time info JSON provides title/artist/date
+   (fallback: retried `yt-dlp -J`). The title tag is the **song title** extracted
+   from 《…》/「…」 delimiters in the video title when present,
+   e.g. `《我這樣愛你》黎明｜CCG女聲翻唱｜…` → `我這樣愛你`; otherwise the full
+   video title is used.
 2. **Download** — `yt-dlp -f bestvideo+bestaudio/best` merges the best streams.
 3. **Extract** — ffmpeg picks the audio track; stream-copies when the codec fits
    the target container, otherwise re-encodes (AAC 192k, LAME VBR, Opus 160k, …).
-4. **Tag** — ffmpeg remuxes (`-c copy`) with title/artist/album/date metadata.
+4. **Tag** — ffmpeg remuxes (`-c copy`) with the song title/artist/album/date metadata.
 
 ## Layout
 

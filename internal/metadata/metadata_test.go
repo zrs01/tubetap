@@ -56,6 +56,39 @@ func TestReadInfoJSON(t *testing.T) {
 	}
 }
 
+func TestSongTitle(t *testing.T) {
+	cases := map[string]string{
+		// CJK title marks delimit the work title.
+		"《我這樣愛你》黎明｜CCG女聲翻唱｜經典粵語情歌": "我這樣愛你",
+		"《但願人長久》MV 蘇軾古詞・續詞新曲":      "但願人長久",
+		"「 songs title 」artist":    "songs title",
+		// No delimiters: keep the full video title.
+		"Me at the zoo":              "Me at the zoo",
+		"Some Video (Official)":      "Some Video (Official)",
+		"empty 《》 brackets fallback": "empty 《》 brackets fallback",
+		"":                           "",
+	}
+	for in, want := range cases {
+		if got := songTitle(in); got != want {
+			t.Errorf("songTitle(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestTagsFromInfoUsesSongTitle(t *testing.T) {
+	data := []byte(`{"title": "《我這樣愛你》黎明｜CCG女聲翻唱", "channel": "CCG", "upload_date": "20261110"}`)
+	tags, err := tagsFromInfo(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tags.Title != "我這樣愛你" {
+		t.Errorf("Title = %q, want 我這樣愛你", tags.Title)
+	}
+	if tags.Artist != "CCG" {
+		t.Errorf("Artist = %q, want CCG", tags.Artist)
+	}
+}
+
 func TestReadInfoJSONMissing(t *testing.T) {
 	if _, err := ReadInfoJSON(filepath.Join(t.TempDir(), "nope.info.json")); err == nil {
 		t.Error("expected error for missing file")

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -60,11 +61,32 @@ func tagsFromInfo(data []byte) (Tags, error) {
 	}
 	artist := firstNonEmpty(info.Artist, info.Channel, info.Uploader)
 	return Tags{
-		Title:  info.Title,
+		Title:  songTitle(info.Title),
 		Artist: artist,
 		Album:  info.Album,
 		Date:   normalizeDate(info.UploadDate),
 	}, nil
+}
+
+// songTitleRe matches work titles delimited by CJK title marks: 《…》 or 「…」.
+var (
+	songTitleRe1 = regexp.MustCompile(`《([^》]+)》`)
+	songTitleRe2 = regexp.MustCompile(`「([^」]+)」`)
+)
+
+// songTitle extracts the song title from a video title. Music videos
+// conventionally delimit the work title with 《》 (or 「」), e.g.
+// "《我這樣愛你》黎明｜CCG女聲翻唱｜…" → "我這樣愛你". When no delimited
+// segment exists, the original title is returned unchanged.
+func songTitle(videoTitle string) string {
+	for _, re := range []*regexp.Regexp{songTitleRe1, songTitleRe2} {
+		if m := re.FindStringSubmatch(videoTitle); m != nil {
+			if s := strings.TrimSpace(m[1]); s != "" {
+				return s
+			}
+		}
+	}
+	return videoTitle
 }
 
 // ReadInfoJSON parses tags from a yt-dlp --write-info-json file.
