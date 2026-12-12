@@ -38,10 +38,11 @@ type Downloader struct {
 }
 
 // Download fetches url into dir and returns the absolute path of the
-// downloaded media file (video+audio merged).
-func (d *Downloader) Download(ctx context.Context, url, dir string) (string, error) {
+// downloaded media file (video+audio merged) plus the path of the
+// info JSON written alongside it ("" if yt-dlp did not write one).
+func (d *Downloader) Download(ctx context.Context, url, dir string) (videoPath, infoPath string, err error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", fmt.Errorf("create output dir: %w", err)
+		return "", "", fmt.Errorf("create output dir: %w", err)
 	}
 
 	cmd := exec.CommandContext(ctx, d.bin(), d.buildArgs(url, dir)...)
@@ -58,14 +59,22 @@ func (d *Downloader) Download(ctx context.Context, url, dir string) (string, err
 	}
 
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("yt-dlp failed: %w\n%s", err, tailLines(stderr.String(), 10))
+		return "", "", fmt.Errorf("yt-dlp failed: %w\n%s", err, tailLines(stderr.String(), 10))
 	}
 
-	path, err := parseFilepath(stdout.String(), dir)
+	videoPath, err = parseFilepath(stdout.String(), dir)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return path, nil
+	return videoPath, infoJSONPath(videoPath), nil
+}
+
+// infoJSONPath returns the path yt-dlp's --write-info-json uses for the
+// given media file: the base name with the extension replaced by
+// ".info.json".
+func infoJSONPath(videoPath string) string {
+	ext := filepath.Ext(videoPath)
+	return strings.TrimSuffix(videoPath, ext) + ".info.json"
 }
 
 // buildArgs assembles the yt-dlp argument list. Kept separate so it can be
@@ -79,6 +88,9 @@ func (d *Downloader) buildArgs(url, dir string) []string {
 		"-f", format,
 		"--no-playlist",
 		"--newline",
+		// The info JSON carries full metadata for tagging without a second,
+		// separately flaky yt-dlp request.
+		"--write-info-json",
 		"-o", filepath.Join(dir, filenameTemplate),
 		// --no-simulate makes --print emit the real post-merge path.
 		"--no-simulate",

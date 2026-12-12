@@ -62,22 +62,20 @@ func (a *App) Run(ctx context.Context, opts config.Options) error {
 
 // Process runs the full pipeline for a single URL.
 func (a *App) Process(ctx context.Context, opts config.Options, url string) error {
-	// 1. Metadata (best-effort: tagging is skipped if unavailable).
-	tags, err := a.MetaReader.Fetch(ctx, url)
-	if err != nil {
-		if !opts.Quiet {
-			fmt.Fprintf(os.Stderr, "  warning: metadata fetch failed: %v\n", err)
-		}
-		tags = metadata.Tags{}
-	}
-
-	// 2. Download best video+audio.
-	videoPath, err := a.Downloader.Download(ctx, url, opts.OutDir)
+	// 1. Download best video+audio. yt-dlp also writes an info JSON next
+	// to the file, which carries the metadata for tagging.
+	videoPath, infoPath, err := a.Downloader.Download(ctx, url, opts.OutDir)
 	if err != nil {
 		return err
 	}
 	if !opts.Quiet {
 		fmt.Fprintf(os.Stderr, "  downloaded: %s\n", videoPath)
+	}
+
+	// 2. Metadata (best-effort: tagging is skipped if unavailable).
+	tags, err := a.readTags(ctx, url, infoPath)
+	if err != nil && !opts.Quiet {
+		fmt.Fprintf(os.Stderr, "  warning: metadata unavailable: %v\n", err)
 	}
 
 	// 3. Extract audio.
@@ -94,13 +92,30 @@ func (a *App) Process(ctx context.Context, opts config.Options, url string) erro
 		fmt.Fprintf(os.Stderr, "  warning: tagging failed: %v\n", err)
 	}
 
-	// 5. Cleanup.
+	// 5. Cleanup: info JSON always; video unless --keep-video.
+	if infoPath != "" {
+		if err := os.Remove(infoPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("remove info json %s: %w", infoPath, err)
+		}
+	}
 	if !opts.KeepVideo {
 		if err := os.Remove(videoPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("remove video %s: %w", videoPath, err)
 		}
 	}
 	return nil
+}
+
+// readTags returns metadata tags, preferring the info JSON written by the
+// download (no extra network request) and falling back to a retried
+// yt-dlp -J call when it is missing, unreadable, or empty.
+func (a *App) readTags(ctx context.Context, url, infoPath string) (metadata.Tags, error) {
+	if infoPath != "" {
+		if tags, err := metadata.ReadInfoJSON(infoPath); err == nil && !tags.IsEmpty() {
+			return tags, nil
+		}
+	}
+	return a.MetaReader.Fetch(ctx, url)
 }
 
 // resolveURLs returns the single URL or the contents of the bulk list.

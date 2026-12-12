@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Tags are the ID3/Vorbis/MP4 atom fields written to the audio file.
@@ -27,14 +28,76 @@ func (t Tags) empty() bool {
 	return t.Title == "" && t.Artist == "" && t.Album == "" && t.Date == ""
 }
 
+// IsEmpty reports whether there is nothing to tag.
+func (t Tags) IsEmpty() bool { return t.empty() }
+
 // Reader fetches metadata for a YouTube URL by invoking yt-dlp -J.
 type Reader struct {
 	// Bin is the yt-dlp executable (default "yt-dlp").
 	Bin string
+	// MaxFetchAttempts is how many times Fetch retries a failed yt-dlp -J
+	// call before giving up (default 3). YouTube's bot check is
+	// intermittent; retries recover most failures.
+	MaxFetchAttempts int
 }
 
-// Fetch returns the metadata tags for url.
+// infoJSON is the subset of yt-dlp's info dictionary we care about.
+type infoJSON struct {
+	Title      string   `json:"title"`
+	Channel    string   `json:"channel"`
+	Uploader   string   `json:"uploader"`
+	Artist     string   `json:"artist"`
+	Album      string   `json:"album"`
+	UploadDate string   `json:"upload_date"` // YYYYMMDD
+	Tags       []string `json:"tags"`
+}
+
+// tagsFromInfo maps a yt-dlp info dictionary (JSON) onto Tags.
+func tagsFromInfo(data []byte) (Tags, error) {
+	var info infoJSON
+	if err := json.Unmarshal(data, &info); err != nil {
+		return Tags{}, fmt.Errorf("parse yt-dlp JSON: %w", err)
+	}
+	artist := firstNonEmpty(info.Artist, info.Channel, info.Uploader)
+	return Tags{
+		Title:  info.Title,
+		Artist: artist,
+		Album:  info.Album,
+		Date:   normalizeDate(info.UploadDate),
+	}, nil
+}
+
+// ReadInfoJSON parses tags from a yt-dlp --write-info-json file.
+func ReadInfoJSON(path string) (Tags, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Tags{}, fmt.Errorf("read info json: %w", err)
+	}
+	return tagsFromInfo(data)
+}
+
+// Fetch returns the metadata tags for url via a separate yt-dlp -J call.
+// This is the fallback path: the primary source is the info JSON written
+// alongside the download (see ReadInfoJSON), which needs no extra request.
 func (r *Reader) Fetch(ctx context.Context, url string) (Tags, error) {
+	attempts := r.MaxFetchAttempts
+	if attempts < 1 {
+		attempts = 3
+	}
+	var err error
+	for i := 1; i <= attempts; i++ {
+		tags, err := r.fetchOnce(ctx, url)
+		if err == nil {
+			return tags, nil
+		}
+		if i < attempts && !sleepCtx(ctx, time.Duration(i)*time.Second) {
+			return Tags{}, ctx.Err()
+		}
+	}
+	return Tags{}, err
+}
+
+func (r *Reader) fetchOnce(ctx context.Context, url string) (Tags, error) {
 	bin := r.Bin
 	if bin == "" {
 		bin = "yt-dlp"
@@ -49,27 +112,19 @@ func (r *Reader) Fetch(ctx context.Context, url string) (Tags, error) {
 	if err := cmd.Run(); err != nil {
 		return Tags{}, fmt.Errorf("yt-dlp -J failed: %w\n%s", err, tailLines(stderr.String(), 5))
 	}
+	return tagsFromInfo(stdout.Bytes())
+}
 
-	var info struct {
-		Title      string   `json:"title"`
-		Channel    string   `json:"channel"`
-		Uploader   string   `json:"uploader"`
-		Artist     string   `json:"artist"`
-		Album      string   `json:"album"`
-		UploadDate string   `json:"upload_date"` // YYYYMMDD
-		Tags       []string `json:"tags"`
+// sleepCtx sleeps for d unless ctx is done first; reports whether it slept.
+func sleepCtx(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
 	}
-	if err := json.Unmarshal(stdout.Bytes(), &info); err != nil {
-		return Tags{}, fmt.Errorf("parse yt-dlp JSON: %w", err)
-	}
-
-	artist := firstNonEmpty(info.Artist, info.Channel, info.Uploader)
-	return Tags{
-		Title:  info.Title,
-		Artist: artist,
-		Album:  info.Album,
-		Date:   normalizeDate(info.UploadDate),
-	}, nil
 }
 
 // Tagger writes tags into an existing audio file by remuxing with ffmpeg

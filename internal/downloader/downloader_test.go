@@ -15,6 +15,7 @@ func TestBuildArgs(t *testing.T) {
 	for _, want := range []string{
 		"-f " + FormatExpr,
 		"--no-playlist",
+		"--write-info-json",
 		"--print after_move:filepath",
 		"--no-simulate",
 		"https://example.com/watch?v=x",

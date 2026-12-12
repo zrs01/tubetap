@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -30,6 +31,43 @@ func TestTagArgsSkipsEmpty(t *testing.T) {
 	}
 	if strings.Contains(joined, "artist=") || strings.Contains(joined, "album=") {
 		t.Errorf("empty tags should be skipped: %v", got)
+	}
+}
+
+func TestReadInfoJSON(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "video.info.json")
+	content := `{"title": "歌曲名", "channel": "陳uploader", "uploader": "up",
+		"album": "", "upload_date": "20240305"}`
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	tags, err := ReadInfoJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Tags{Title: "歌曲名", Artist: "陳uploader", Date: "2024-03-05"}
+	if tags != want {
+		t.Errorf("got %+v, want %+v", tags, want)
+	}
+	if tags.IsEmpty() {
+		t.Error("tags should not be empty")
+	}
+}
+
+func TestReadInfoJSONMissing(t *testing.T) {
+	if _, err := ReadInfoJSON(filepath.Join(t.TempDir(), "nope.info.json")); err == nil {
+		t.Error("expected error for missing file")
+	}
+}
+
+func TestTagsIsEmpty(t *testing.T) {
+	if !(Tags{}).IsEmpty() {
+		t.Error("zero Tags should be empty")
+	}
+	if (Tags{Title: "x"}).IsEmpty() {
+		t.Error("Tags with a title should not be empty")
 	}
 }
 
