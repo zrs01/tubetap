@@ -5,7 +5,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -24,11 +23,10 @@ func NewCommand(version string, run Runner) *cli.Command {
 		Name:      "tubetap",
 		Usage:     "extract high-quality audio from YouTube videos (yt-dlp + ffmpeg)",
 		Version:   version,
-		ArgsUsage: "<youtube-url>",
+		ArgsUsage: "[<youtube-url> | <url-list-file>]...",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "out", Usage: "output directory for extracted audio", Value: "."},
 			&cli.StringFlag{Name: "format", Usage: "audio output format (m4a, mp3, opus, flac, wav, ...)", Value: config.DefaultFormat},
-			&cli.StringFlag{Name: "list", Usage: "bulk mode: text file with one YouTube URL per line"},
 			&cli.BoolFlag{Name: "keep-video", Usage: "keep the downloaded video file after audio extraction"},
 			&cli.StringFlag{Name: "cookies", Usage: "Netscape cookies file passed to yt-dlp (when YouTube demands sign-in)"},
 			&cli.StringFlag{Name: "remote-components", Usage: "yt-dlp remote components solver (ejs:github or ejs:npm; needs deno/node) to recover all formats"},
@@ -51,29 +49,21 @@ func NewCommand(version string, run Runner) *cli.Command {
 	}
 }
 
-// resolve maps parsed flags and positional args into Options, enforcing the
-// single-URL vs. bulk-list rules.
+// resolve maps parsed flags and positional args into Options. Positional
+// args are the sole input: each is either a YouTube URL or a path to a file
+// with one URL per line; at least one is required.
 func resolve(cmd *cli.Command) (config.Options, error) {
 	var opts config.Options
 	opts.OutDir = cmd.String("out")
 	opts.Format = normalizeFormat(cmd.String("format"))
-	opts.ListFile = cmd.String("list")
 	opts.KeepVideo = cmd.Bool("keep-video")
 	opts.Cookies = cmd.String("cookies")
 	opts.RemoteComponents = cmd.String("remote-components")
 	opts.Quiet = cmd.Bool("quiet")
 
-	args := cmd.Args().Slice()
-	switch {
-	case opts.ListFile != "" && len(args) > 0:
-		return opts, errors.New("--list and a positional URL are mutually exclusive")
-	case opts.ListFile == "" && len(args) == 0:
-		return opts, errors.New("a YouTube URL is required (or pass --list <file>)")
-	case len(args) > 1:
-		return opts, fmt.Errorf("expected at most one URL argument, got %d", len(args))
-	}
-	if len(args) == 1 {
-		opts.URL = args[0]
+	opts.Targets = cmd.Args().Slice()
+	if len(opts.Targets) == 0 {
+		return opts, errors.New("at least one YouTube URL or URL list file is required")
 	}
 	return opts, nil
 }

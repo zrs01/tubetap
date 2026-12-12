@@ -1,7 +1,7 @@
 # tubetap
 
 Download YouTube videos with [yt-dlp](https://github.com/yt-dlp/yt-dlp), extract the
-highest-quality audio with ffmpeg, and tag the result — one URL at a time or in bulk.
+highest-quality audio with ffmpeg, and tag the result.
 
 ## Requirements
 
@@ -10,6 +10,11 @@ highest-quality audio with ffmpeg, and tag the result — one URL at a time or i
 
 ## Usage
 
+Positional arguments are the sole input: each one is either a **YouTube URL**
+or a **path to a text file** with one URL per line (`#` comments and blank
+lines allowed). Mix them freely — all targets are merged in order and
+deduplicated.
+
 ```sh
 # single video → ./jawed - Me at the zoo.m4a
 tubetap https://www.youtube.com/watch?v=jNQXAC9IVRw
@@ -17,8 +22,11 @@ tubetap https://www.youtube.com/watch?v=jNQXAC9IVRw
 # custom output dir + format
 tubetap --out ~/Music --format mp3 https://youtu.be/jNQXAC9IVRw
 
-# bulk: one URL per line (# comments and blanks allowed)
-tubetap --list playlist.txt --out ~/Music
+# bulk: URL list file
+tubetap --out ~/Music playlist.txt
+
+# merge: list files and individual URLs together
+tubetap playlist.txt https://youtu.be/jNQXAC9IVRw more.txt
 
 # keep the intermediate video file
 tubetap --keep-video https://youtu.be/jNQXAC9IVRw
@@ -36,7 +44,6 @@ Flags:
 | --- | --- | --- |
 | `--out` | `.` | output directory for audio |
 | `--format` | `m4a` | audio container: `m4a`, `mp3`, `opus`, `flac`, `wav`, … |
-| `--list` | — | bulk mode: text file with one URL per line |
 | `--keep-video` | `false` | keep the downloaded video after extraction |
 | `--cookies` | — | Netscape cookies file passed to yt-dlp |
 | `--remote-components` | — | JS challenge solver: `ejs:github` or `ejs:npm` (needs deno/node); recovers formats YouTube hides behind signature/n challenges |
@@ -65,7 +72,7 @@ Flags:
 cmd/tubetap/              entrypoint + signal handling
 internal/cli/             urfave/cli v3 command definition
 internal/config/          options struct
-internal/batch/           URL list files
+internal/batch/           URL list files + dedupe
 internal/downloader/      yt-dlp wrapper
 internal/audio/           ffmpeg extraction
 internal/metadata/        metadata fetch + tagging

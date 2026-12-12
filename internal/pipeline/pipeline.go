@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/blaze/tubetap/internal/audio"
 	"github.com/blaze/tubetap/internal/batch"
@@ -35,9 +36,9 @@ func New(opts config.Options) *App {
 	}
 }
 
-// Run resolves the target URLs (single or bulk) and processes each one.
-// In bulk mode a failing URL is reported and the run continues; the returned
-// error is non-nil if any URL failed.
+// Run resolves the positional targets (URLs and/or URL list files, merged
+// in order) and processes each URL. A failing URL is reported and the run
+// continues; the returned error is non-nil if any URL failed.
 func (a *App) Run(ctx context.Context, opts config.Options) error {
 	urls, err := a.resolveURLs(opts)
 	if err != nil {
@@ -137,10 +138,27 @@ func (a *App) readTags(ctx context.Context, url, infoPath string) (metadata.Tags
 	return a.MetaReader.Fetch(ctx, url)
 }
 
-// resolveURLs returns the single URL or the contents of the bulk list.
+// resolveURLs merges the positional targets into one ordered, deduplicated
+// URL list. Each target is either a YouTube URL or a path to a text file
+// with one URL per line.
 func (a *App) resolveURLs(opts config.Options) ([]string, error) {
-	if opts.BulkMode() {
-		return batch.ReadURLs(opts.ListFile)
+	var urls []string
+	for _, target := range opts.Targets {
+		if isURL(target) {
+			urls = append(urls, target)
+			continue
+		}
+		fromFile, err := batch.ReadURLs(target)
+		if err != nil {
+			return nil, err
+		}
+		urls = append(urls, fromFile...)
 	}
-	return []string{opts.URL}, nil
+	return batch.Dedup(urls), nil
+}
+
+// isURL reports whether s looks like an http(s) URL; anything else is
+// treated as a path to a URL list file.
+func isURL(s string) bool {
+	return strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://")
 }

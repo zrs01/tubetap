@@ -20,7 +20,6 @@ func ReadURLs(path string) ([]string, error) {
 	defer f.Close()
 
 	var urls []string
-	seen := make(map[string]bool)
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	line := 0
@@ -30,17 +29,28 @@ func ReadURLs(path string) ([]string, error) {
 		if s == "" || strings.HasPrefix(s, "#") {
 			continue
 		}
-		if seen[s] {
-			continue
-		}
-		seen[s] = true
 		urls = append(urls, s)
 	}
 	if err := sc.Err(); err != nil {
 		return nil, fmt.Errorf("read URL list line %d: %w", line, err)
 	}
+	urls = Dedup(urls)
 	if len(urls) == 0 {
 		return nil, fmt.Errorf("no URLs found in %s", path)
 	}
 	return urls, nil
+}
+
+// Dedup returns urls with duplicates removed, preserving order.
+func Dedup(urls []string) []string {
+	seen := make(map[string]bool, len(urls))
+	out := make([]string, 0, len(urls))
+	for _, u := range urls {
+		if seen[u] {
+			continue
+		}
+		seen[u] = true
+		out = append(out, u)
+	}
+	return out
 }

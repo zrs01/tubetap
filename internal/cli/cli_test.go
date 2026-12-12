@@ -35,8 +35,8 @@ func TestSingleURL(t *testing.T) {
 	if !ran {
 		t.Fatal("runner not invoked")
 	}
-	if opts.URL != "https://youtu.be/x" {
-		t.Errorf("URL = %q", opts.URL)
+	if len(opts.Targets) != 1 || opts.Targets[0] != "https://youtu.be/x" {
+		t.Errorf("Targets = %v", opts.Targets)
 	}
 	if opts.Format != "mp3" {
 		t.Errorf("format normalized to %q, want mp3", opts.Format)
@@ -57,8 +57,22 @@ func TestDefaults(t *testing.T) {
 	if opts.OutDir != "." {
 		t.Errorf("OutDir = %q, want .", opts.OutDir)
 	}
-	if opts.BulkMode() {
-		t.Error("unexpected bulk mode")
+}
+
+func TestFileTargetAndMerge(t *testing.T) {
+	// Positional args mix URLs and list files freely, in order.
+	opts, _, err := runCmd(t, "tubetap", "urls.txt", "https://youtu.be/x", "more.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"urls.txt", "https://youtu.be/x", "more.txt"}
+	if len(opts.Targets) != len(want) {
+		t.Fatalf("Targets = %v, want %v", opts.Targets, want)
+	}
+	for i := range want {
+		if opts.Targets[i] != want[i] {
+			t.Errorf("Targets[%d] = %q, want %q", i, opts.Targets[i], want[i])
+		}
 	}
 }
 
@@ -74,21 +88,9 @@ func TestLongFlags(t *testing.T) {
 	}
 }
 
-func TestListMode(t *testing.T) {
-	opts, _, err := runCmd(t, "tubetap", "--list", "urls.txt", "--quiet")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !opts.BulkMode() || opts.ListFile != "urls.txt" || !opts.Quiet {
-		t.Errorf("unexpected opts: %+v", opts)
-	}
-}
-
 func TestValidationErrors(t *testing.T) {
 	cases := [][]string{
-		{"tubetap"},                           // no URL, no list
-		{"tubetap", "--list", "f.txt", "url"}, // mutually exclusive
-		{"tubetap", "a", "b"},                 // too many URLs
+		{"tubetap"}, // no targets at all
 	}
 	for _, argv := range cases {
 		_, ran, err := runCmd(t, argv...)
