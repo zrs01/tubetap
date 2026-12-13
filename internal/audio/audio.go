@@ -6,11 +6,12 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/blaze/tubetap/internal/proc"
 )
 
 // Extractor shells out to ffmpeg/ffprobe.
@@ -56,7 +57,7 @@ func (e *Extractor) Extract(ctx context.Context, videoPath, outDir, format strin
 	args = append(args, codecArgs(format, srcCodec)...)
 	args = append(args, outPath)
 
-	if err := e.run(ctx, e.bin(), args); err != nil {
+	if err := proc.Run(ctx, e.bin(), args, e.Quiet); err != nil {
 		return "", fmt.Errorf("ffmpeg extract failed: %w", err)
 	}
 	return outPath, nil
@@ -119,18 +120,6 @@ func codecArgs(format, srcCodec string) []string {
 		// Unknown container: let ffmpeg pick defaults, copy if possible.
 		return []string{"-c:a", "copy"}
 	}
-}
-
-func (e *Extractor) run(ctx context.Context, bin string, args []string) error {
-	cmd := exec.CommandContext(ctx, bin, args...)
-	if e.Quiet {
-		cmd.Stdout = io.Discard
-		cmd.Stderr = io.Discard
-	} else {
-		cmd.Stdout = os.Stderr
-		cmd.Stderr = os.Stderr
-	}
-	return cmd.Run()
 }
 
 func (e *Extractor) bin() string {

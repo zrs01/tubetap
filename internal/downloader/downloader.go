@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/blaze/tubetap/internal/proc"
 )
 
 // FormatExpr is the default yt-dlp format selection: best separate video
@@ -60,7 +62,7 @@ func (d *Downloader) Download(ctx context.Context, url, dir string) (videoPath, 
 	}
 
 	if err := cmd.Run(); err != nil {
-		return "", "", fmt.Errorf("yt-dlp failed: %w\n%s", err, tailLines(stderr.String(), 10))
+		return "", "", fmt.Errorf("yt-dlp failed: %w\n%s", err, proc.TailLines(stderr.String(), 10))
 	}
 
 	videoPath, err = parseFilepath(stdout.String(), dir)
@@ -136,13 +138,4 @@ func (d *Downloader) bin() string {
 		return "yt-dlp"
 	}
 	return d.Bin
-}
-
-// tailLines returns the last n lines of s, for error messages.
-func tailLines(s string, n int) string {
-	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return strings.Join(lines, "\n")
 }

@@ -7,13 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/blaze/tubetap/internal/proc"
 )
 
 // Tags are the ID3/Vorbis/MP4 atom fields written to the audio file.
@@ -27,13 +28,10 @@ type Tags struct {
 	Comment string
 }
 
-// empty reports whether there is nothing to tag.
-func (t Tags) empty() bool {
+// IsEmpty reports whether there is nothing to tag.
+func (t Tags) IsEmpty() bool {
 	return t.Title == "" && t.Artist == "" && t.Album == "" && t.Date == ""
 }
-
-// IsEmpty reports whether there is nothing to tag.
-func (t Tags) IsEmpty() bool { return t.empty() }
 
 // Reader fetches metadata for a YouTube URL by invoking yt-dlp -J.
 type Reader struct {
@@ -123,11 +121,7 @@ func (r *Reader) Fetch(ctx context.Context, url string) (Tags, error) {
 }
 
 func (r *Reader) fetchOnce(ctx context.Context, url string) (Tags, error) {
-	bin := r.Bin
-	if bin == "" {
-		bin = "yt-dlp"
-	}
-	cmd := exec.CommandContext(ctx, bin, "-J", "--no-playlist", url)
+	cmd := exec.CommandContext(ctx, r.bin(), "-J", "--no-playlist", url)
 	// Force UTF-8 on yt-dlp's stdio (see downloader.Download): the Windows
 	// locale code page would otherwise mangle non-ASCII metadata.
 	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
@@ -135,9 +129,16 @@ func (r *Reader) fetchOnce(ctx context.Context, url string) (Tags, error) {
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return Tags{}, fmt.Errorf("yt-dlp -J failed: %w\n%s", err, tailLines(stderr.String(), 5))
+		return Tags{}, fmt.Errorf("yt-dlp -J failed: %w\n%s", err, proc.TailLines(stderr.String(), 5))
 	}
 	return tagsFromInfo(stdout.Bytes())
+}
+
+func (r *Reader) bin() string {
+	if r.Bin == "" {
+		return "yt-dlp"
+	}
+	return r.Bin
 }
 
 // sleepCtx sleeps for d unless ctx is done first; reports whether it slept.
@@ -164,7 +165,7 @@ type Tagger struct {
 // Apply tags audioPath in place (via a temp file + rename). Runs whenever
 // there is something to write, including a comment-only tag.
 func (t *Tagger) Apply(ctx context.Context, audioPath string, tags Tags) error {
-	if tags.empty() && tags.Comment == "" {
+	if tags.IsEmpty() && tags.Comment == "" {
 		return nil
 	}
 
@@ -175,7 +176,7 @@ func (t *Tagger) Apply(ctx context.Context, audioPath string, tags Tags) error {
 	args = append(args, tagArgs(tags)...)
 	args = append(args, tmp)
 
-	if err := t.run(ctx, args); err != nil {
+	if err := proc.Run(ctx, t.bin(), args, t.Quiet); err != nil {
 		os.Remove(tmp)
 		return fmt.Errorf("ffmpeg tagging failed: %w", err)
 	}
@@ -235,29 +236,9 @@ func firstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func (t *Tagger) run(ctx context.Context, args []string) error {
-	cmd := exec.CommandContext(ctx, t.bin(), args...)
-	if t.Quiet {
-		cmd.Stdout = io.Discard
-		cmd.Stderr = io.Discard
-	} else {
-		cmd.Stdout = os.Stderr
-		cmd.Stderr = os.Stderr
-	}
-	return cmd.Run()
-}
-
 func (t *Tagger) bin() string {
 	if t.Bin == "" {
 		return "ffmpeg"
 	}
 	return t.Bin
-}
-
-func tailLines(s string, n int) string {
-	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return strings.Join(lines, "\n")
 }

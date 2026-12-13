@@ -38,7 +38,7 @@ func illegal(r rune) bool {
 }
 
 // sanitize replaces filesystem-illegal characters and control codes with
-// spaces, collapses runs of spaces, and trims spaces/dots (Windows strips
+// spaces, collapses whitespace runs, and trims trailing dots (Windows strips
 // trailing dots and spaces from names anyway).
 func sanitize(s string) string {
 	var b strings.Builder
@@ -49,8 +49,7 @@ func sanitize(s string) string {
 			b.WriteRune(r)
 		}
 	}
-	s = strings.Join(strings.Fields(b.String()), " ")
-	return strings.TrimRight(strings.TrimRight(s, " "), ".")
+	return strings.TrimRight(strings.Join(strings.Fields(b.String()), " "), ".")
 }
 
 // Unique returns path unchanged if it does not exist, otherwise a variant
