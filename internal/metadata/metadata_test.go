@@ -115,6 +115,14 @@ func TestTagsIsEmpty(t *testing.T) {
 	}
 }
 
+func TestFetchReturnsErrorWhenAllAttemptsFail(t *testing.T) {
+	// A binary that cannot run must surface an error, not a silent nil.
+	r := &Reader{Bin: "tubetap-no-such-binary", MaxFetchAttempts: 1}
+	if _, err := r.Fetch(context.Background(), "https://youtu.be/x"); err == nil {
+		t.Error("expected error when every attempt fails")
+	}
+}
+
 // TestApplyRoundTrip tags a generated audio file and reads the tags back
 // with ffprobe. Skipped when ffmpeg is not installed.
 func TestApplyRoundTrip(t *testing.T) {

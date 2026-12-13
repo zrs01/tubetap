@@ -107,17 +107,18 @@ func (r *Reader) Fetch(ctx context.Context, url string) (Tags, error) {
 	if attempts < 1 {
 		attempts = 3
 	}
-	var err error
+	var lastErr error
 	for i := 1; i <= attempts; i++ {
 		tags, err := r.fetchOnce(ctx, url)
 		if err == nil {
 			return tags, nil
 		}
+		lastErr = err
 		if i < attempts && !sleepCtx(ctx, time.Duration(i)*time.Second) {
 			return Tags{}, ctx.Err()
 		}
 	}
-	return Tags{}, err
+	return Tags{}, lastErr
 }
 
 func (r *Reader) fetchOnce(ctx context.Context, url string) (Tags, error) {
